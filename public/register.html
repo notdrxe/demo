@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Регистрация - Пассажирам.РФ</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="auth-container">
+      <div class="logo">
+        <h1>Пассажирам.РФ</h1>
+        <p>Регистрация на портале</p>
+      </div>
+      <form id="registerForm">
+        <div class="form-group">
+          <label>Логин</label>
+          <input type="text" id="login" placeholder="Латинские буквы и цифры, минимум 6 символов" required>
+          <div class="error-text"></div>
+        </div>
+        <div class="form-group">
+          <label>Пароль</label>
+          <input type="password" id="password" placeholder="Минимум 8 символов" required>
+          <div class="error-text"></div>
+        </div>
+        <div class="form-group">
+          <label>ФИО</label>
+          <input type="text" id="full_name" placeholder="Иванов Иван Иванович" required>
+          <div class="error-text"></div>
+        </div>
+        <div class="form-group">
+          <label>Дата рождения</label>
+          <input type="date" id="birth_date" required>
+          <div class="error-text"></div>
+        </div>
+        <div class="form-group">
+          <label>Телефон</label>
+          <input type="tel" id="phone" placeholder="+7 (999) 123-45-67" required>
+          <div class="error-text"></div>
+        </div>
+        <div class="form-group">
+          <label>E-mail</label>
+          <input type="email" id="email" placeholder="example@mail.ru" required>
+          <div class="error-text"></div>
+        </div>
+        <button type="submit" class="btn btn-primary">Зарегистрироваться</button>
+      </form>
+      <div class="auth-link">
+        Уже есть аккаунт? <a href="login.html">Войти</a>
+      </div>
+    </div>
+    <div class="footer">
+      <div class="footer-content">
+        <div>
+          <h3>Пассажирам.РФ</h3>
+          <p> Обучение перевозкам: автобус, электробус, трамвай</p>
+        </div>
+        <div>
+          <h3>Контакты</h3>
+          <p>г. Москва, ул. Большая Ордынка, д. 15</p>
+          <p class="contact-phone">+7 (495) 123-45-67</p>
+        </div>
+        <div>
+          <h3>Способы оплаты</h3>
+          <p>• Предоплата по QR-коду</p>
+          <p>• Оплата картой МИР</p>
+          <p>• Постоплата в офисе организации</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        &copy; 2026 Пассажирам.РФ — Все права защищены
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      // Сброс ошибок
+      document.querySelectorAll('.form-group').forEach(el => el.classList.remove('error', 'success'));
+      
+      const login = document.getElementById('login').value.trim();
+      const password = document.getElementById('password').value;
+      const full_name = document.getElementById('full_name').value.trim();
+      const birth_date = document.getElementById('birth_date').value;
+      const phone = document.getElementById('phone').value.trim();
+      const email = document.getElementById('email').value.trim();
+
+      // Валидация на клиенте
+      let hasError = false;
+      
+      if (!/^[a-zA-Z0-9]{6,}$/.test(login)) {
+        document.getElementById('login').closest('.form-group').classList.add('error');
+        document.getElementById('login').closest('.form-group').querySelector('.error-text').textContent = 'Логин: латинские буквы и цифры, ≥6 символов';
+        hasError = true;
+      }
+      
+      if (password.length < 8) {
+        document.getElementById('password').closest('.form-group').classList.add('error');
+        document.getElementById('password').closest('.form-group').querySelector('.error-text').textContent = 'Пароль должен быть минимум 8 символов';
+        hasError = true;
+      }
+      
+      if (!full_name) {
+        document.getElementById('full_name').closest('.form-group').classList.add('error');
+        document.getElementById('full_name').closest('.form-group').querySelector('.error-text').textContent = 'Введите ФИО';
+        hasError = true;
+      }
+      
+      if (!birth_date) {
+        document.getElementById('birth_date').closest('.form-group').classList.add('error');
+        document.getElementById('birth_date').closest('.form-group').querySelector('.error-text').textContent = 'Укажите дату рождения';
+        hasError = true;
+      }
+      
+      if (!phone) {
+        document.getElementById('phone').closest('.form-group').classList.add('error');
+        document.getElementById('phone').closest('.form-group').querySelector('.error-text').textContent = 'Введите телефон';
+        hasError = true;
+      }
+      
+      if (!email || !email.includes('@')) {
+        document.getElementById('email').closest('.form-group').classList.add('error');
+        document.getElementById('email').closest('.form-group').querySelector('.error-text').textContent = 'Введите корректный email';
+        hasError = true;
+      }
+      
+      if (hasError) return;
+
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      btn.textContent = 'Регистрация...';
+
+      try {
+        const response = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login, password, full_name, birth_date, phone, email })
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+          showNotification('Регистрация успешна! Перенаправляем...', 'success');
+          setTimeout(() => window.location.href = 'login.html', 1500);
+        } else {
+          showNotification(data.message, 'error');
+        }
+      } catch (err) {
+        showNotification('Ошибка сервера', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Зарегистрироваться';
+      }
+    });
+
+    function showNotification(message, type) {
+      const existing = document.querySelector('.notification');
+      if (existing) existing.remove();
+      
+      const notif = document.createElement('div');
+      notif.className = `notification ${type}`;
+      notif.textContent = message;
+      document.body.appendChild(notif);
+      
+      setTimeout(() => notif.remove(), 3000);
+    }
+  </script>
+</body>
+</html>

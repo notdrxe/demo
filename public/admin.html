@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Панель администратора - Пассажирам.РФ</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="page-header">
+      <h2>Пассажирам.РФ — Администратор</h2>
+      <div>
+        <span class="user-info">Администратор</span>
+        <button class="logout-btn" onclick="logout()">Выйти</button>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <!-- Статистика -->
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card">
+          <div class="stat-number" style="color:#60a5fa;" id="statNew">0</div>
+          <div class="stat-label">Новые</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" style="color:#facc15;" id="statProgress">0</div>
+          <div class="stat-label">В обучении</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" style="color:#22c55e;" id="statCompleted">0</div>
+          <div class="stat-label">Завершены</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number" id="statTotal">0</div>
+          <div class="stat-label">Всего</div>
+        </div>
+      </div>
+
+      <!-- Фильтры -->
+      <div class="filters">
+        <select id="filterStatus" onchange="loadApplications()">
+          <option value="all">Все статусы</option>
+          <option value="Новая">Новые</option>
+          <option value="Идет обучение">В обучении</option>
+          <option value="Обучение завершено">Завершены</option>
+        </select>
+        <select id="sortOrder" onchange="loadApplications()">
+          <option value="date_desc">Сначала новые</option>
+          <option value="date_asc">Сначала старые</option>
+        </select>
+      </div>
+
+      <!-- Таблица/Список заявок -->
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>№</th>
+              <th>Пользователь</th>
+              <th>Транспорт</th>
+              <th>Дата начала</th>
+              <th>Способ оплаты</th>
+              <th>Статус</th>
+              <th>Действия</th>
+            </tr>
+          </thead>
+          <tbody id="applicationsTableBody">
+            <tr><td colspan="7" style="text-align:center;color:#64748b;">Загрузка...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Пагинация -->
+      <div class="pagination" id="pagination"></div>
+      <div class="info-text" id="pageInfo"></div>
+    </div>
+    <div class="footer">
+      <div class="footer-content">
+        <div>
+          <h3>Пассажирам.РФ</h3>
+          <p> Обучение перевозкам: автобус, электробус, трамвай</p>
+        </div>
+        <div>
+          <h3>Контакты</h3>
+          <p>г. Москва, ул. Большая Ордынка, д. 15</p>
+          <p class="contact-phone">+7 (495) 123-45-67</p>
+        </div>
+        <div>
+          <h3>Способы оплаты</h3>
+          <p>• Предоплата по QR-коду</p>
+          <p>• Оплата картой МИР</p>
+          <p>• Постоплата в офисе организации</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        &copy; 2026 Пассажирам.РФ — Все права защищены
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (!localStorage.getItem('isAdmin')) {
+      window.location.href = 'admin-login.html';
+    }
+
+    let currentPage = 1;
+    let totalPages = 1;
+
+    async function loadApplications() {
+      const status = document.getElementById('filterStatus').value;
+      const sort = document.getElementById('sortOrder').value;
+      
+      const response = await fetch(`/api/admin/applications?status=${status}&sort=${sort}&page=${currentPage}`);
+      const data = await response.json();
+      
+      const tbody = document.getElementById('applicationsTableBody');
+      
+      if (data.applications.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;">Нет заявок</td></tr>';
+        document.getElementById('pagination').innerHTML = '';
+        document.getElementById('pageInfo').textContent = '';
+        updateStats([]);
+        return;
+      }
+      
+      tbody.innerHTML = data.applications.map(app => {
+        const statusClass = app.status === 'Новая' ? 'status-new' : app.status === 'Идет обучение' ? 'status-in-progress' : 'status-completed';
+        
+        return `
+          <tr>
+            <td>${app.id}</td>
+            <td>
+              <div>${app.full_name}</div>
+              <div style="font-size:11px;color:#64748b;">${app.login}</div>
+            </td>
+            <td>${app.transport_type}</td>
+            <td>${app.start_date}</td>
+            <td>${app.payment_method}</td>
+            <td><span class="status-badge ${statusClass}">${app.status}</span></td>
+            <td>
+              <div class="btn-group">
+                ${app.status !== 'Новая' ? `<button class="btn-status-new" onclick="changeStatus(${app.id}, 'Новая')">Новая</button>` : ''}
+                ${app.status !== 'Идет обучение' ? `<button class="btn-status-progress" onclick="changeStatus(${app.id}, 'Идет обучение')">В обучении</button>` : ''}
+                ${app.status !== 'Обучение завершено' ? `<button class="btn-status-complete" onclick="changeStatus(${app.id}, 'Обучение завершено')">Завершено</button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      totalPages = data.totalPages;
+      renderPagination(data.page, totalPages);
+      document.getElementById('pageInfo').textContent = `Страница ${data.page} из ${totalPages} (всего: ${data.total})`;
+      updateStats(data.applications);
+    }
+
+    function updateStats(apps) {
+      const total = apps.length;
+      const newCount = apps.filter(a => a.status === 'Новая').length;
+      const progress = apps.filter(a => a.status === 'Идет обучение').length;
+      const completed = apps.filter(a => a.status === 'Обучение завершено').length;
+      
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statNew').textContent = newCount;
+      document.getElementById('statProgress').textContent = progress;
+      document.getElementById('statCompleted').textContent = completed;
+    }
+
+    async function changeStatus(id, status) {
+      try {
+        const response = await fetch(`/api/admin/applications/${id}/status`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+          showNotification(`Статус заявки №${id} изменён на "${status}"`, 'success');
+          loadApplications();
+        } else {
+          showNotification(data.message, 'error');
+        }
+      } catch (err) {
+        showNotification('Ошибка сервера', 'error');
+      }
+    }
+
+    function renderPagination(page, total) {
+      const container = document.getElementById('pagination');
+      if (total <= 1) {
+        container.innerHTML = '';
+        return;
+      }
+      
+      let html = `<button ${page <= 1 ? 'disabled' : ''} onclick="goToPage(${page - 1})">←</button>`;
+      
+      for (let i = 1; i <= total; i++) {
+        html += `<button class="${i === page ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+      }
+      
+      html += `<button ${page >= total ? 'disabled' : ''} onclick="goToPage(${page + 1})">→</button>`;
+      
+      container.innerHTML = html;
+    }
+
+    function goToPage(page) {
+      if (page < 1 || page > totalPages) return;
+      currentPage = page;
+      loadApplications();
+    }
+
+    function logout() {
+      localStorage.removeItem('isAdmin');
+      window.location.href = 'login.html';
+    }
+
+    function showNotification(message, type) {
+      const existing = document.querySelector('.notification');
+      if (existing) existing.remove();
+      
+      const notif = document.createElement('div');
+      notif.className = `notification ${type}`;
+      notif.textContent = message;
+      document.body.appendChild(notif);
+      
+      setTimeout(() => notif.remove(), 3000);
+    }
+
+    loadApplications();
+  </script>
+</body>
+</html>

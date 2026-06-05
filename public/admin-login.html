@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Вход администратора - Пассажирам.РФ</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="auth-container">
+      <div class="logo">
+        <h1>Пассажирам.РФ</h1>
+        <p>Панель администратора</p>
+      </div>
+      <form id="adminLoginForm">
+        <div class="form-group">
+          <label>Логин администратора</label>
+          <input type="text" id="adminLogin" placeholder="Введите логин" required>
+          <div class="error-text"></div>
+        </div>
+        <div class="form-group">
+          <label>Пароль</label>
+          <input type="password" id="adminPassword" placeholder="Введите пароль" required>
+          <div class="error-text"></div>
+        </div>
+        <button type="submit" class="btn btn-primary">Войти как администратор</button>
+      </form>
+      <div class="auth-link">
+        <a href="login.html">← Назад к входу пользователя</a>
+      </div>
+    </div>
+    <div class="footer">
+      <div class="footer-content">
+        <div>
+          <h3>Пассажирам.РФ</h3>
+          <p> Обучение перевозкам: автобус, электробус, трамвай</p>
+        </div>
+        <div>
+          <h3>Контакты</h3>
+          <p>г. Москва, ул. Большая Ордынка, д. 15</p>
+          <p class="contact-phone">+7 (495) 123-45-67</p>
+        </div>
+        <div>
+          <h3>Способы оплаты</h3>
+          <p>• Предоплата по QR-коду</p>
+          <p>• Оплата картой МИР</p>
+          <p>• Постоплата в офисе организации</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        &copy; 2026 Пассажирам.РФ — Все права защищены
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const login = document.getElementById('adminLogin').value.trim();
+      const password = document.getElementById('adminPassword').value;
+
+      if (!login || !password) {
+        showNotification('Введите логин и пароль', 'error');
+        return;
+      }
+
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      btn.textContent = 'Вход...';
+
+      try {
+        const response = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ login, password })
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+          localStorage.setItem('isAdmin', 'true');
+          showNotification('Вход выполнен!', 'success');
+          setTimeout(() => window.location.href = 'admin.html', 1000);
+        } else {
+          showNotification(data.message, 'error');
+        }
+      } catch (err) {
+        showNotification('Ошибка сервера', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Войти как администратор';
+      }
+    });
+
+    function showNotification(message, type) {
+      const existing = document.querySelector('.notification');
+      if (existing) existing.remove();
+      
+      const notif = document.createElement('div');
+      notif.className = `notification ${type}`;
+      notif.textContent = message;
+      document.body.appendChild(notif);
+      
+      setTimeout(() => notif.remove(), 3000);
+    }
+  </script>
+</body>
+</html>

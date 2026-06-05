@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Новая заявка - Пассажирам.РФ</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="page-header">
+      <h2>Пассажирам.РФ</h2>
+      <div>
+        <span class="user-info" id="userName"></span>
+        <button class="logout-btn" onclick="logout()">Выйти</button>
+      </div>
+    </div>
+
+    <div class="page-content" style="max-width:600px;">
+      <div class="card">
+        <h3>Оформление заявки на обучение</h3>
+        <p>Заполните форму для записи на курсы вождения речного транспорта.</p>
+      </div>
+
+      <form id="applicationForm">
+        <div class="form-group">
+          <label>Вид транспорта</label>
+          <select id="transportType" required>
+            <option value="">Выберите вид транспорта</option>
+            <option value="Автобус">Автобус</option>
+            <option value="Электробус">Электробус</option>
+            <option value="Трамвай">Трамвай</option>
+          </select>
+          <div class="error-text"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Дата начала обучения</label>
+          <input type="date" id="startDate" placeholder="ДД.ММ.ГГГГ" required>
+          <div class="error-text"></div>
+        </div>
+
+        <div class="form-group">
+          <label>Способ оплаты</label>
+          <div class="radio-group">
+            <div class="radio-option">
+              <input type="radio" name="payment" id="cash" value="Наличные">
+              <label for="cash">Наличные</label>
+            </div>
+            <div class="radio-option">
+              <input type="radio" name="payment" id="card" value="Банковская карта">
+              <label for="card">Карта</label>
+            </div>
+            <div class="radio-option">
+              <input type="radio" name="payment" id="transfer" value="Безналичный расчёт">
+              <label for="transfer">Безналичный</label>
+            </div>
+          </div>
+          <div class="error-text"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Отправить заявку</button>
+      </form>
+
+      <div style="text-align:center;margin-top:16px;">
+        <a href="profile.html" style="color:#60a5fa;text-decoration:none;font-size:14px;">← Вернуться в личный кабинет</a>
+      </div>
+    </div>
+    <div class="footer">
+      <div class="footer-content">
+        <div>
+          <h3>Пассажирам.РФ</h3>
+          <p> Обучение перевозкам: автобус, электробус, трамвай</p>
+        </div>
+        <div>
+          <h3>Контакты</h3>
+          <p>г. Москва, ул. Большая Ордынка, д. 15</p>
+          <p class="contact-phone">+7 (495) 123-45-67</p>
+        </div>
+        <div>
+          <h3>Способы оплаты</h3>
+          <p>• Предоплата по QR-коду</p>
+          <p>• Оплата картой МИР</p>
+          <p>• Постоплата в офисе организации</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        &copy; 2026 Пассажирам.РФ — Все права защищены
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem('user'));
+    if (!user) {
+      window.location.href = 'login.html';
+    }
+
+    document.getElementById('userName').textContent = user.login;
+
+    // Устанавливаем минимальную дату - сегодня
+    document.getElementById('startDate').min = new Date().toISOString().split('T')[0];
+
+    document.getElementById('applicationForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      document.querySelectorAll('.form-group').forEach(el => el.classList.remove('error'));
+
+      const transport_type = document.getElementById('transportType').value;
+      const start_date = document.getElementById('startDate').value;
+      const payment_method = document.querySelector('input[name="payment"]:checked')?.value;
+
+      let hasError = false;
+
+      if (!transport_type) {
+        document.getElementById('transportType').closest('.form-group').classList.add('error');
+        document.getElementById('transportType').closest('.form-group').querySelector('.error-text').textContent = 'Выберите вид транспорта';
+        hasError = true;
+      }
+
+      if (!start_date) {
+        document.getElementById('startDate').closest('.form-group').classList.add('error');
+        document.getElementById('startDate').closest('.form-group').querySelector('.error-text').textContent = 'Укажите дату начала обучения';
+        hasError = true;
+      }
+
+      if (!payment_method) {
+        document.querySelector('.radio-group').closest('.form-group').classList.add('error');
+        document.querySelector('.radio-group').closest('.form-group').querySelector('.error-text').textContent = 'Выберите способ оплаты';
+        hasError = true;
+      }
+
+      if (hasError) return;
+
+      const btn = e.target.querySelector('button');
+      btn.disabled = true;
+      btn.textContent = 'Отправка...';
+
+      try {
+        const response = await fetch('/api/applications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: user.id, transport_type, start_date, payment_method })
+        });
+        const data = await response.json();
+
+        if (data.success) {
+          showNotification('Заявка создана!', 'success');
+          setTimeout(() => window.location.href = 'profile.html', 1500);
+        } else {
+          showNotification(data.message, 'error');
+        }
+      } catch (err) {
+        showNotification('Ошибка сервера', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Отправить заявку';
+      }
+    });
+
+    function logout() {
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+    }
+
+    function showNotification(message, type) {
+      const existing = document.querySelector('.notification');
+      if (existing) existing.remove();
+      
+      const notif = document.createElement('div');
+      notif.className = `notification ${type}`;
+      notif.textContent = message;
+      document.body.appendChild(notif);
+      
+      setTimeout(() => notif.remove(), 3000);
+    }
+  </script>
+</body>
+</html>

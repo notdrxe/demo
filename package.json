@@ -1,0 +1,16 @@
+{
+  "name": "vodit-rf",
+  "version": "1.0.0",
+  "description": "Портал Пассажирам.РФ - информационная система для записи на курсы обучения вождению речного транспорта",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.6",
+    "express": "^4.22.2",
+    "sql.js": "^1.14.1"
+  }
+}

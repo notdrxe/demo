@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Личный кабинет - Пассажирам.РФ</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <div class="page-header">
+      <h2>Пассажирам.РФ</h2>
+      <div>
+        <span class="user-info" id="userName"></span>
+        <button class="logout-btn" onclick="logout()">Выйти</button>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <!-- Слайдер -->
+      <div class="swiper mySwiper">
+        <div class="swiper-wrapper">
+          <div class="swiper-slide"><img src="images/1_large.png" alt="Трамвай"></div>
+          <div class="swiper-slide"><img src="images/374e0e8da34a4f029351687cb429f1c1.jpg" alt="Автобус"></div>
+          <div class="swiper-slide"><img src="images/EAzwEGrWsAAT0NS.jpg-large.jpg" alt="Электробус"></div>
+          <div class="swiper-slide"><img src="images/novye_tramvai_i_trollejbusy_.webp" alt="Тролейбус"></div>
+        </div>
+        <div class="swiper-button-next"></div>
+        <div class="swiper-button-prev"></div>
+        <div class="swiper-pagination"></div>
+      </div>
+
+      <!-- Информация о пользователе -->
+      <div class="card">
+        <h3>Добро пожаловать, <span id="userFullName"></span>!</h3>
+        <p>Здесь вы можете просмотреть свои заявки на обучение и оставить отзывы.</p>
+      </div>
+
+      <!-- Кнопка новой заявки -->
+      <a href="application.html" class="btn btn-primary" style="display:block;text-align:center;text-decoration:none;margin-bottom:24px;">
+        + Новая заявка
+      </a>
+
+      <!-- История заявок -->
+      <h3 style="margin-bottom:16px;">Мои заявки</h3>
+      <div id="applicationsList"></div>
+
+      <!-- Отзывы -->
+      <h3 style="margin:24px 0 16px;">Мои отзывы</h3>
+      <div id="reviewsList"></div>
+    </div>
+    <!-- Подвал -->
+    <div class="footer">
+      <div class="footer-content">
+        <div>
+          <h3>Пассажирам.РФ</h3>
+          <p> Обучение перевозкам: автобус, электробус, трамвай</p>
+        </div>
+        <div>
+          <h3>Контакты</h3>
+          <p>г. Москва, ул. Большая Ордынка, д. 15</p>
+          <p class="contact-phone">+7 (495) 123-45-67</p>
+        </div>
+        <div>
+          <h3>Способы оплаты</h3>
+          <p>• Предоплата по QR-коду</p>
+          <p>• Оплата картой МИР</p>
+          <p>• Постоплата в офисе организации</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        &copy; 2026 Пассажирам.РФ — Все права защищены
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно для отзыва -->
+  <div class="modal-overlay" id="reviewModal">
+    <div class="modal">
+      <button class="close-btn" onclick="closeReviewModal()">&times;</button>
+      <h2>Оставить отзыв</h2>
+      <form id="reviewForm">
+        <input type="hidden" id="reviewAppId">
+        <div class="form-group">
+          <label>Ваш отзыв</label>
+          <textarea id="reviewText" rows="4" placeholder="Напишите ваш отзыв..." required></textarea>
+          <div class="error-text"></div>
+        </div>
+        <button type="submit" class="btn btn-primary">Отправить отзыв</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+  <script>
+    const user = JSON.parse(localStorage.getItem('user'));
+    if (!user) {
+      window.location.href = 'login.html';
+    }
+
+    // Инициализация Swiper
+    const swiper = new Swiper('.mySwiper', {
+      slidesPerView: 1,
+      spaceBetween: 0,
+      loop: true,
+      autoplay: {
+        delay: 3000,
+        disableOnInteraction: false,
+      },
+      pagination: {
+        el: '.swiper-pagination',
+        clickable: true,
+      },
+      navigation: {
+        nextEl: '.swiper-button-next',
+        prevEl: '.swiper-button-prev',
+      },
+    });
+
+    document.getElementById('userFullName').textContent = user.full_name;
+    document.getElementById('userName').textContent = user.login;
+
+    // Загрузка заявок
+    async function loadApplications() {
+      const response = await fetch(`/api/applications/${user.id}`);
+      const applications = await response.json();
+      
+      const container = document.getElementById('applicationsList');
+      
+      if (applications.length === 0) {
+        container.innerHTML = '<div class="card"><p style="text-align:center;">У вас пока нет заявок</p></div>';
+        return;
+      }
+      
+      container.innerHTML = applications.map(app => {
+        const statusClass = app.status === 'Новая' ? 'status-new' : app.status === 'Идет обучение' ? 'status-in-progress' : 'status-completed';
+        const canReview = app.status === 'Обучение завершено';
+        
+        return `
+          <div class="application-card">
+            <div class="app-header">
+              <div>
+                <strong>Заявка №${app.id}</strong>
+                <div class="app-id">${app.created_at}</div>
+              </div>
+              <span class="status-badge ${statusClass}">${app.status}</span>
+            </div>
+            <div class="app-body">
+              <div class="app-field"><span>Вид транспорта</span>${app.transport_type}</div>
+              <div class="app-field"><span>Дата начала</span>${app.start_date}</div>
+              <div class="app-field"><span>Способ оплаты</span>${app.payment_method}</div>
+            </div>
+            ${canReview ? `<div class="app-actions"><button class="btn-status-complete" onclick="openReviewModal(${app.id})">Оставить отзыв</button></div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Загрузка отзывов
+    async function loadReviews() {
+      const response = await fetch(`/api/reviews/${user.id}`);
+      const reviews = await response.json();
+      
+      const container = document.getElementById('reviewsList');
+      
+      if (reviews.length === 0) {
+        container.innerHTML = '<div class="card"><p style="text-align:center;">Отзывов пока нет</p></div>';
+        return;
+      }
+      
+      container.innerHTML = reviews.map(r => `
+        <div class="review-card">
+          <div class="review-transport">${r.transport_type}</div>
+          <div class="review-text">${r.review_text}</div>
+          <div class="review-date">${r.created_at}</div>
+        </div>
+      `).join('');
+    }
+
+    // Модальное окно отзыва
+    function openReviewModal(appId) {
+      document.getElementById('reviewAppId').value = appId;
+      document.getElementById('reviewModal').classList.add('active');
+    }
+
+    function closeReviewModal() {
+      document.getElementById('reviewModal').classList.remove('active');
+      document.getElementById('reviewText').value = '';
+    }
+
+    document.getElementById('reviewForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const application_id = parseInt(document.getElementById('reviewAppId').value);
+      const review_text = document.getElementById('reviewText').value.trim();
+      
+      if (!review_text) {
+        document.getElementById('reviewText').closest('.form-group').classList.add('error');
+        document.getElementById('reviewText').closest('.form-group').querySelector('.error-text').textContent = 'Напишите отзыв';
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/reviews', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: user.id, application_id, review_text })
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+          showNotification('Отзыв добавлен!', 'success');
+          closeReviewModal();
+          loadApplications();
+          loadReviews();
+        } else {
+          showNotification(data.message, 'error');
+        }
+      } catch (err) {
+        showNotification('Ошибка сервера', 'error');
+      }
+    });
+
+    function logout() {
+      localStorage.removeItem('user');
+      window.location.href = 'login.html';
+    }
+
+    function showNotification(message, type) {
+      const existing = document.querySelector('.notification');
+      if (existing) existing.remove();
+      
+      const notif = document.createElement('div');
+      notif.className = `notification ${type}`;
+      notif.textContent = message;
+      document.body.appendChild(notif);
+      
+      setTimeout(() => notif.remove(), 3000);
+    }
+
+    // Закрытие модалки по клику на оверлей
+    document.getElementById('reviewModal').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('reviewModal')) {
+        closeReviewModal();
+      }
+    });
+
+    loadApplications();
+    loadReviews();
+  </script>
+</body>
+</html>
